@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>random — faculty work archive</title>
+<meta name="description" content="Browse faculty folders and their uploaded work, live from the random repository.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E1A;
+    --bg-elevated:#10142A;
+    --surface:#161C36;
+    --surface-hover:#1B2244;
+    --border:#262E52;
+    --border-bright:#3A4478;
+    --accent-cyan:#5EEAD4;
+    --accent-violet:#A78BFA;
+    --accent-amber:#FBBF6B;
+    --text:#E9ECF7;
+    --text-muted:#8892B8;
+    --text-dim:#4E5786;
+    --radius:14px;
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Space Grotesk', sans-serif;
+    --body: 'Inter', sans-serif;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--body);
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  /* ambient node-graph background */
+  .bg-graph{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:0.5;
+    pointer-events:none;
+  }
+  .bg-graph svg{width:100%; height:100%;}
+  .bg-graph line{
+    stroke:var(--border-bright);
+    stroke-width:1;
+    opacity:0.35;
+  }
+  .bg-graph circle.node{
+    fill:var(--accent-cyan);
+    opacity:0.5;
+    animation:pulse-node 4s ease-in-out infinite;
+  }
+  @keyframes pulse-node{
+    0%,100%{opacity:0.25; r:2;}
+    50%{opacity:0.7; r:3;}
+  }
+  .bg-graph{
+    background:
+      radial-gradient(ellipse 60% 40% at 15% 10%, rgba(94,234,212,0.06), transparent),
+      radial-gradient(ellipse 50% 40% at 85% 20%, rgba(167,139,250,0.07), transparent);
+  }
+
+  .wrap{
+    position:relative;
+    z-index:1;
+    max-width:1100px;
+    margin:0 auto;
+    padding:0 28px 100px;
+  }
+
+  /* ---------- header / hero ---------- */
+  header{
+    padding:56px 0 40px;
+  }
+  .prompt-line{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--accent-cyan);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:22px;
+    opacity:0;
+    animation:boot-in 0.5s ease forwards;
+  }
+  .prompt-line .dim{color:var(--text-dim);}
+  .cursor{
+    display:inline-block;
+    width:8px; height:16px;
+    background:var(--accent-cyan);
+    animation:blink 1.1s step-end infinite;
+  }
+  @keyframes blink{50%{opacity:0;}}
+  @keyframes boot-in{
+    from{opacity:0; transform:translateY(6px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  h1.repo-title{
+    font-family:var(--display);
+    font-weight:700;
+    font-size:clamp(38px, 6vw, 64px);
+    letter-spacing:-0.02em;
+    line-height:1;
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    flex-wrap:wrap;
+    opacity:0;
+    animation:boot-in 0.5s ease 0.12s forwards;
+  }
+  h1.repo-title .slash{color:var(--text-dim); font-weight:400;}
+  h1.repo-title .grad{
+    background:linear-gradient(120deg, var(--accent-cyan), var(--accent-violet));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .repo-sub{
+    font-size:16px;
+    color:var(--text-muted);
+    margin-top:14px;
+    max-width:520px;
+    line-height:1.55;
+    opacity:0;
+    animation:boot-in 0.5s ease 0.22s forwards;
+  }
+
+  .meta-row{
+    display:flex;
+    gap:22px;
+    margin-top:26px;
+    flex-wrap:wrap;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--text-dim);
+    opacity:0;
+    animation:boot-in 0.5s ease 0.3s forwards;
+  }
+  .meta-row span{display:flex; align-items:center; gap:6px;}
+  .meta-dot{width:6px; height:6px; border-radius:50%; background:var(--accent-cyan);}
+
+  /* ---------- section label ---------- */
+  .section-label{
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    margin:52px 0 18px;
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .section-label::after{
+    content:'';
+    flex:1;
+    height:1px;
+    background:linear-gradient(90deg, var(--border-bright), transparent);
+  }
+
+  /* ---------- faculty grid ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(230px, 1fr));
+    gap:16px;
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:22px 20px;
+    cursor:pointer;
+    position:relative;
+    overflow:hidden;
+    text-align:left;
+    color:inherit;
+    font:inherit;
+    transition:border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+    opacity:0;
+    transform:translateY(10px);
+    animation:card-in 0.5s ease forwards;
+  }
+  .card:hover, .card:focus-visible{
+    border-color:var(--border-bright);
+    background:var(--surface-hover);
+    transform:translateY(-3px);
+    outline:none;
+  }
+  .card:focus-visible{
+    box-shadow:0 0 0 2px var(--accent-cyan);
+  }
+  .card::before{
+    content:'';
+    position:absolute;
+    top:0; left:0; right:0; height:2px;
+    background:linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+    transform:scaleX(0);
+    transform-origin:left;
+    transition:transform 0.35s ease;
+  }
+  .card:hover::before, .card:focus-visible::before{transform:scaleX(1);}
+  @keyframes card-in{
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  .card .folder-icon{
+    width:30px; height:30px;
+    color:var(--accent-cyan);
+    margin-bottom:16px;
+  }
+  .card .fac-name{
+    font-family:var(--mono);
+    font-size:16px;
+    font-weight:500;
+    color:var(--text);
+    word-break:break-word;
+  }
+  .card .fac-path{
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--text-dim);
+    margin-top:4px;
+  }
+  .card .fac-count{
+    margin-top:14px;
+    font-size:11.5px;
+    color:var(--text-muted);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .status-dot{width:6px; height:6px; border-radius:50%; background:var(--accent-amber); flex-shrink:0;}
+  .status-dot.ready{background:var(--accent-cyan);}
+  .status-dot.empty{background:var(--text-dim);}
+
+  /* ---------- directory / listing view ---------- */
+  .listing{
+    display:none;
+  }
+  .listing.active{display:block;}
+  .grid-view.hidden{display:none;}
+
+  .breadcrumb{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-muted);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:28px;
+    flex-wrap:wrap;
+  }
+  .breadcrumb .seg-active{color:var(--accent-cyan);}
+  .back-btn{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-muted);
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:7px 14px;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    transition:border-color 0.2s ease, color 0.2s ease;
+  }
+  .back-btn:hover{border-color:var(--border-bright); color:var(--text);}
+
+  .file-list{
+    margin-top:20px;
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .file-row{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:16px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--surface);
+    opacity:0;
+    animation:row-in 0.4s ease forwards;
+    transition:background 0.2s ease;
+  }
+  .file-row:last-child{border-bottom:none;}
+  .file-row:hover{background:var(--surface-hover);}
+  @keyframes row-in{
+    from{opacity:0; transform:translateX(-6px);}
+    to{opacity:1; transform:translateX(0);}
+  }
+  .file-icon{
+    width:34px; height:34px;
+    flex-shrink:0;
+    border-radius:8px;
+    background:rgba(94,234,212,0.08);
+    color:var(--accent-cyan);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .file-info{flex:1; min-width:0;}
+  .file-name{
+    font-family:var(--mono);
+    font-size:14px;
+    color:var(--text);
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .file-sub{
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--text-dim);
+    margin-top:3px;
+  }
+  .file-actions{display:flex; gap:8px; flex-shrink:0;}
+  .file-actions a{
+    font-family:var(--mono);
+    font-size:12px;
+    text-decoration:none;
+    padding:8px 13px;
+    border-radius:7px;
+    border:1px solid var(--border);
+    color:var(--text-muted);
+    transition:all 0.2s ease;
+    white-space:nowrap;
+  }
+  .file-actions a.view{color:var(--accent-cyan); border-color:rgba(94,234,212,0.3);}
+  .file-actions a.view:hover{background:rgba(94,234,212,0.1); border-color:var(--accent-cyan);}
+  .file-actions a.download:hover{background:var(--surface-hover); border-color:var(--border-bright); color:var(--text);}
+
+  /* states: loading / empty / error */
+  .state-box{
+    padding:48px 20px;
+    text-align:center;
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    background:var(--surface);
+    margin-top:20px;
+  }
+  .state-box .state-icon{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--accent-cyan);
+    margin-bottom:10px;
+  }
+  .state-box p{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--text-muted);
+    line-height:1.7;
+  }
+  .state-box .retry{
+    margin-top:16px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--accent-cyan);
+    background:none;
+    border:1px solid rgba(94,234,212,0.3);
+    padding:8px 16px;
+    border-radius:7px;
+    cursor:pointer;
+  }
+  .state-box .retry:hover{background:rgba(94,234,212,0.1);}
+
+  .skeleton-row{
+    height:66px;
+    background:linear-gradient(90deg, var(--surface) 0%, var(--surface-hover) 50%, var(--surface) 100%);
+    background-size:200% 100%;
+    animation:shimmer 1.4s ease infinite;
+    border-bottom:1px solid var(--border);
+  }
+  .skeleton-row:last-child{border-bottom:none;}
+  @keyframes shimmer{
+    0%{background-position:200% 0;}
+    100%{background-position:-200% 0;}
+  }
+
+  footer{
+    margin-top:70px;
+    padding-top:24px;
+    border-top:1px solid var(--border);
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--text-dim);
+    display:flex;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  footer a{color:var(--text-dim);}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+  }
+
+  @media (max-width:560px){
+    .file-row{flex-wrap:wrap;}
+    .file-actions{width:100%; justify-content:flex-start; margin-top:4px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-graph" id="bgGraph"><svg id="graphSvg" preserveAspectRatio="none"></svg></div>
+
+<div class="wrap">
+
+  <header>
+    <div class="prompt-line"><span class="dim">$</span> cd random &amp;&amp; ls faculties<span class="cursor"></span></div>
+    <h1 class="repo-title"><span class="grad">random</span><span class="slash">/</span>faculty archive</h1>
+    <p class="repo-sub">Every faculty keeps a folder in this repository. Open one to see what they've pushed — live, straight from GitHub, so nothing here is ever out of date.</p>
+    <div class="meta-row">
+      <span><span class="meta-dot"></span>github.com/SreejuZzz/random</span>
+      <span id="repoBranch">branch: main</span>
+      <span id="folderCount">indexing…</span>
+    </div>
+  </header>
+
+  <!-- FACULTY GRID VIEW -->
+  <div id="gridView">
+    <div class="section-label">faculties</div>
+    <div class="grid" id="facultyGrid"></div>
+  </div>
+
+  <!-- LISTING VIEW -->
+  <div class="listing" id="listingView">
+    <div class="breadcrumb">
+      <button class="back-btn" id="backBtn" aria-label="Back to faculty list">← back</button>
+      <span>random /</span>
+      <span class="seg-active" id="crumbName"></span>
+    </div>
+    <div id="listingBody"></div>
+  </div>
+
+  <footer>
+    <span>served from GitHub Pages · data via GitHub REST API</span>
+    <a href="https://github.com/SreejuZzz/random" target="_blank" rel="noopener">view source repo →</a>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const OWNER = 'SreejuZzz';
+  const REPO = 'random';
+  const BRANCH = 'main';
+  const API_BASE = `https://api.github.com/repos/${OWNER}/${REPO}/contents`;
+  const EXCLUDE_DIR_PREFIX = '.'; // hide .github etc.
+
+  const gridView = document.getElementById('gridView');
+  const facultyGrid = document.getElementById('facultyGrid');
+  const listingView = document.getElementById('listingView');
+  const listingBody = document.getElementById('listingBody');
+  const crumbName = document.getElementById('crumbName');
+  const backBtn = document.getElementById('backBtn');
+  const folderCountEl = document.getElementById('folderCount');
+
+  const folderSVG = `<svg class="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.2h8.5A1.5 1.5 0 0 1 21 8.7v9.8A1.5 1.5 0 0 1 19.5 20h-15A1.5 1.5 0 0 1 3 18.5v-12Z"/></svg>`;
+  const pdfSVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 16.5h4"/></svg>`;
+
+  function fmtSize(bytes){
+    if(bytes < 1024) return bytes + ' B';
+    if(bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/(1024*1024)).toFixed(1) + ' MB';
+  }
+
+  async function ghFetch(path){
+    const res = await fetch(`${API_BASE}/${path}?ref=${BRANCH}`, {
+      headers: { 'Accept': 'application/vnd.github+json' }
+    });
+    if(!res.ok){
+      const err = new Error('GitHub API error ' + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  }
+
+  // ---------- render background node graph ----------
+  function renderGraph(count){
+    const svg = document.getElementById('graphSvg');
+    const w = 1100, h = 600;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const nodes = [];
+    const n = Math.max(count, 6);
+    for(let i=0;i<n;i++){
+      nodes.push({
+        x: Math.random()*w,
+        y: Math.random()*h
+      });
+    }
+    let html = '';
+    nodes.forEach((a, i) => {
+      const b = nodes[(i+1) % nodes.length];
+      html += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+    });
+    nodes.forEach(p => {
+      const r = (2 + Math.random()*1.5).toFixed(1);
+      const dur = (3 + Math.random()*3).toFixed(1);
+      html += `<circle class="node" cx="${p.x}" cy="${p.y}" r="${r}" style="animation-duration:${dur}s"/>`;
+    });
+    svg.innerHTML = html;
+  }
+
+  // ---------- faculty grid ----------
+  async function loadFaculties(){
+    try{
+      const items = await ghFetch('');
+      const dirs = items.filter(i => i.type === 'dir' && !i.name.startsWith(EXCLUDE_DIR_PREFIX));
+      folderCountEl.textContent = `${dirs.length} faculties`;
+      renderGraph(dirs.length);
+      facultyGrid.innerHTML = '';
+      dirs.forEach((dir, idx) => {
+        const card = document.createElement('button');
+        card.className = 'card';
+        card.style.animationDelay = (idx * 0.05) + 's';
+        card.innerHTML = `
+          ${folderSVG}
+          <div class="fac-name">${dir.name}</div>
+          <div class="fac-path">/${dir.name}</div>
+          <div class="fac-count"><span class="status-dot" data-status></span><span data-count>checking…</span></div>
+        `;
+        card.addEventListener('click', () => openFaculty(dir.name));
+        facultyGrid.appendChild(card);
+        peekCount(dir.name, card);
+      });
+    }catch(err){
+      renderRootError(err);
+    }
+  }
+
+  async function peekCount(name, card){
+    try{
+      const items = await ghFetch(encodeURIComponent(name));
+      const pdfs = items.filter(i => i.type === 'file' && i.name.toLowerCase().endsWith('.pdf'));
+      const dot = card.querySelector('[data-status]');
+      const label = card.querySelector('[data-count]');
+      if(pdfs.length > 0){
+        dot.classList.add('ready');
+        label.textContent = `${pdfs.length} file${pdfs.length === 1 ? '' : 's'}`;
+      } else {
+        dot.classList.add('empty');
+        label.textContent = 'empty';
+      }
+    }catch(e){
+      const label = card.querySelector('[data-count]');
+      if(label) label.textContent = '—';
+    }
+  }
+
+  function renderRootError(err){
+    const rateLimited = err.status === 403;
+    facultyGrid.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'state-box';
+    box.style.gridColumn = '1 / -1';
+    box.innerHTML = `
+      <div class="state-icon">$ status --error</div>
+      <p>${rateLimited
+        ? "GitHub's API rate limit was hit for anonymous requests. Wait a bit and retry."
+        : "Couldn't reach the repository. Check your connection and retry."}</p>
+      <button class="retry">retry</button>
+    `;
+    box.querySelector('.retry').addEventListener('click', loadFaculties);
+    facultyGrid.appendChild(box);
+  }
+
+  // ---------- listing view ----------
+  async function openFaculty(name){
+    gridView.style.display = 'none';
+    listingView.classList.add('active');
+    crumbName.textContent = name;
+    history.pushState({faculty: name}, '', '#' + encodeURIComponent(name));
+    renderLoading();
+
+    try{
+      const items = await ghFetch(encodeURIComponent(name));
+      const pdfs = items.filter(i => i.type === 'file' && i.name.toLowerCase().endsWith('.pdf'));
+      renderFiles(pdfs);
+    }catch(err){
+      renderListingError(err, name);
+    }
+  }
+
+  function renderLoading(){
+    listingBody.innerHTML = `
+      <div class="file-list">
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+        <div class="skeleton-row"></div>
+      </div>
+    `;
+  }
+
+  function renderFiles(pdfs){
+    if(pdfs.length === 0){
+      listingBody.innerHTML = `
+        <div class="state-box">
+          <div class="state-icon">$ git status</div>
+          <p>nothing to commit — no PDFs in this folder yet.</p>
+        </div>
+      `;
+      return;
+    }
+    const rows = pdfs.map((f, idx) => `
+      <div class="file-row" style="animation-delay:${idx * 0.05}s">
+        <div class="file-icon">${pdfSVG}</div>
+        <div class="file-info">
+          <div class="file-name">${f.name}</div>
+          <div class="file-sub">${fmtSize(f.size)} · sha ${f.sha.slice(0,7)}</div>
+        </div>
+        <div class="file-actions">
+          <a class="view" href="${f.download_url}" target="_blank" rel="noopener">view</a>
+          <a class="download" href="${f.download_url}" download="${f.name}">download</a>
+        </div>
+      </div>
+    `).join('');
+    listingBody.innerHTML = `<div class="file-list">${rows}</div>`;
+  }
+
+  function renderListingError(err, name){
+    const rateLimited = err.status === 403;
+    listingBody.innerHTML = `
+      <div class="state-box">
+        <div class="state-icon">$ status --error</div>
+        <p>${rateLimited
+          ? "GitHub's API rate limit was hit. Wait a bit and retry."
+          : "Couldn't load this folder's contents."}</p>
+        <button class="retry">retry</button>
+      </div>
+    `;
+    listingBody.querySelector('.retry').addEventListener('click', () => openFaculty(name));
+  }
+
+  function closeListing(){
+    listingView.classList.remove('active');
+    gridView.style.display = '';
+    history.pushState({}, '', location.pathname);
+  }
+
+  backBtn.addEventListener('click', closeListing);
+  window.addEventListener('popstate', (e) => {
+    if(e.state && e.state.faculty){
+      openFaculty(e.state.faculty);
+    } else {
+      closeListing();
+    }
+  });
+
+  // deep-link support: #harish opens directly
+  const hash = decodeURIComponent(location.hash.replace('#',''));
+
+  loadFaculties().then(() => {
+    if(hash) openFaculty(hash);
+  });
+})();
+</script>
+
+</body>
+</html>
